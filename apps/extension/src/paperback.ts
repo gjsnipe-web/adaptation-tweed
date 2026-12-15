@@ -118,13 +118,9 @@ function host(): Promise<chrome.runtime.Port> {
 
       let resolveConnection!: (p: chrome.runtime.Port) => void;
       let connectionTimer: ReturnType<typeof setTimeout> | undefined;
-      const connected = new Promise<chrome.runtime.Port>((resolve, reject) => {
+      const connected = new Promise<chrome.runtime.Port>((resolve) => {
         resolveConnection = resolve;
         connectWaiters.push(resolve);
-        connectionTimer = setTimeout(() => {
-          connectWaiters = connectWaiters.filter((waiter) => waiter !== resolve);
-          reject(new Error('Timed out waiting for paperback-host.html to connect.'));
-        }, 10_000);
       });
 
       try {
@@ -135,12 +131,17 @@ function host(): Promise<chrome.runtime.Port> {
         });
       } catch (error) {
         connectWaiters = connectWaiters.filter((waiter) => waiter !== resolveConnection);
-        if (connectionTimer) clearTimeout(connectionTimer);
         throw new Error(`Paperback could not create its offscreen document (${HOST_PAGE}): ${errorDetails(error)}`);
       }
 
       try {
-        return await connected;
+        const timeout = new Promise<never>((_, reject) => {
+          connectionTimer = setTimeout(() => {
+            connectWaiters = connectWaiters.filter((waiter) => waiter !== resolveConnection);
+            reject(new Error('Timed out waiting for paperback-host.html to connect.'));
+          }, 10_000);
+        });
+        return await Promise.race([connected, timeout]);
       } catch (error) {
         let contextDetails = 'The browser did not report whether the offscreen document remained open.';
         try {
