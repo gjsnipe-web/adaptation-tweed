@@ -95,6 +95,7 @@ test('runs the Paperback sandbox inside the real offscreen host', async ({ worke
   expect(result.error).toContain('Paperback source evaluation failed');
   expect(result.error).toContain('runtimeGetURLAvailable=false');
   expect(result.error).toContain('runtimeIdAvailable=false');
+  expect(result.error).toContain('sandboxMessageOrigin=null');
   expect(result.error).not.toContain('CSP preflight failed');
 });
 
