@@ -32,12 +32,14 @@ function plain(value: unknown): unknown {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
-/** Context details make CSP failures diagnosable without asking the user to open DevTools. */
+/** Diagnostic facts; the parent also records the sandbox frame's actual message origin. */
 function sandboxContext(): string {
+  const runtime = typeof chrome === 'undefined' ? undefined : chrome.runtime;
   return [
     `url=${location.href}`,
-    `origin=${location.origin}`,
-    `extensionApi=${typeof chrome !== 'undefined' && typeof chrome.runtime !== 'undefined'}`,
+    `locationOrigin=${location.origin}`,
+    `runtimeGetURLAvailable=${typeof runtime?.getURL === 'function'}`,
+    `runtimeIdAvailable=${typeof runtime?.id === 'string'}`,
     `embedded=${window.parent !== window}`,
   ].join('; ');
 }
