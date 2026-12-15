@@ -71,32 +71,31 @@ test.beforeEach(async ({ request }) => {
   await request.get(`${SITE}/__admin/reset`);
 });
 
-test('diagnoses the Paperback sandbox manifest and iframe isolation', async ({ ext }) => {
-  const manifest = await ext.evaluate(() => chrome.runtime.getManifest());
-  const frames = await ext.evaluate(() => Promise.all([false, true].map((useAttribute) => new Promise<void>((resolve) => {
-    const frame = document.createElement('iframe');
-    if (useAttribute) frame.setAttribute('sandbox', 'allow-scripts');
-    frame.src = chrome.runtime.getURL('paperback-sandbox.html');
-    frame.addEventListener('load', () => resolve(), { once: true });
-    document.body.append(frame);
-  }))));
-  void frames;
-  const results = await Promise.all(ext.frames()
-    .filter((candidate) => candidate.url().endsWith('/paperback-sandbox.html'))
-    .map((frame) => frame.evaluate(() => {
-      let evalAllowed = false;
-      let evalError = '';
-      try { evalAllowed = new Function('return true')() === true; }
-      catch (error) { evalError = error instanceof Error ? error.message : String(error); }
-      return { origin: location.origin, chromeRuntime: typeof chrome?.runtime, evalAllowed, evalError };
-    })));
-  expect({ manifestSandbox: manifest.sandbox, sandboxCsp: manifest.content_security_policy?.sandbox, results }, 'Actual packaged manifest and both iframe modes').toEqual({
-    manifestSandbox: { pages: ['paperback-sandbox.html'] },
-    sandboxCsp: expect.stringContaining("'unsafe-eval'"),
-    results: expect.arrayContaining([
-      expect.objectContaining({ origin: 'null', chromeRuntime: 'undefined', evalAllowed: true }),
-    ]),
+test('runs the Paperback sandbox inside the real offscreen host', async ({ worker }) => {
+  const result = await worker.evaluate(async () => {
+    const reply = new Promise<{ error: string }>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('offscreen sandbox diagnostic timed out')), 10_000);
+      chrome.runtime.onConnect.addListener((port) => {
+        if (port.name !== 'paperback-host') return;
+        port.onMessage.addListener((message: { kind?: string; configId?: string; error?: string }) => {
+          if (message.kind !== 'result' || message.configId !== 'sandbox-diagnostic') return;
+          clearTimeout(timer);
+          resolve({ error: message.error ?? '' });
+        });
+        port.postMessage({ kind: 'load', id: 1, code: '', sourceId: 'diagnostic', configId: 'sandbox-diagnostic' });
+      });
+    });
+    await chrome.offscreen.createDocument({
+      url: 'paperback-host.html',
+      reasons: [chrome.offscreen.Reason.IFRAME_SCRIPTING],
+      justification: 'Tests the Paperback sandbox boundary in the real offscreen host.',
+    });
+    return reply;
   });
+  expect(result.error).toContain('Paperback source evaluation failed');
+  expect(result.error).toContain('runtimeGetURLAvailable=false');
+  expect(result.error).toContain('runtimeIdAvailable=false');
+  expect(result.error).not.toContain('CSP preflight failed');
 });
 
 test('adds a series, reads it in the reader, and tracks progress', async ({ context, worker, ext }) => {
