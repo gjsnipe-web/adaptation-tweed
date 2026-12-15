@@ -32,9 +32,30 @@ function plain(value: unknown): unknown {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
+/** Context details make CSP failures diagnosable without asking the user to open DevTools. */
+function sandboxContext(): string {
+  return [
+    `url=${location.href}`,
+    `origin=${location.origin}`,
+    `extensionApi=${typeof chrome !== 'undefined' && typeof chrome.runtime !== 'undefined'}`,
+    `embedded=${window.parent !== window}`,
+  ].join('; ');
+}
+
 async function run(message: Extract<ToSandbox, { kind: 'load' | 'call' }>): Promise<unknown> {
   if (message.kind === 'load') {
-    instance = PaperbackInstance.load(message.code, message.sourceId, bridge);
+    // Test the exact capability required by Paperback before evaluating downloaded source code.
+    // This distinguishes a page that missed its sandbox CSP from a source bundle that fails later.
+    try {
+      if (new Function('return true')() !== true) throw new Error('unexpected Function result');
+    } catch (error) {
+      throw new Error(`Paperback sandbox CSP preflight failed (${sandboxContext()}): ${error instanceof Error ? error.message : String(error)}`);
+    }
+    try {
+      instance = PaperbackInstance.load(message.code, message.sourceId, bridge);
+    } catch (error) {
+      throw new Error(`Paperback source evaluation failed (${sandboxContext()}): ${error instanceof Error ? error.message : String(error)}`);
+    }
     return true;
   }
   if (!instance) throw new Error('the source isn’t loaded');
