@@ -11,9 +11,10 @@ function frameFor(configId: string) {
   let entry = frames.get(configId);
   if (!entry) {
     const frame = document.createElement('iframe');
-    // The manifest's sandbox declaration is the security boundary. Do not add a second
-    // iframe sandbox policy here: it is redundant and can alter the effective policy used
-    // by Chromium when evaluating Paperback's dynamic source bundle.
+    // Apply sandboxing directly to the embedded frame as well as declaring the page in
+    // manifest.sandbox. This guarantees an opaque origin for this iframe in the offscreen
+    // document; without it, Chromium may load the extension URL with its normal origin.
+    frame.setAttribute('sandbox', 'allow-scripts');
     frame.src = chrome.runtime.getURL('paperback-sandbox.html');
     const ready = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }));
     document.body.append(frame);
