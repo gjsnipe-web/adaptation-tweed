@@ -46,11 +46,9 @@
     "http://*/*"
   ],
   "sandbox": {
-    "pages": [
-      "paperback-sandbox.html"
-    ]
+    "pages": ["paperback-sandbox.html"]
   },
   "content_security_policy": {
-    "sandbox": "sandbox allow-scripts; script-src 'self' 'unsafe-eval'; object-src 'none';"
+    "sandbox": "sandbox allow-scripts allow-forms allow-popups allow-modals; script-src 'self' 'unsafe-inline' 'unsafe-eval'; child-src 'self'; object-src 'none';"
   }
 }
