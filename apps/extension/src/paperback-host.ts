@@ -34,7 +34,13 @@ async function deliver(message: ToHost): Promise<void> {
 window.addEventListener('message', (event: MessageEvent<FromSandbox>) => {
   for (const [configId, { frame }] of frames) {
     if (event.source === frame.contentWindow) {
-      port?.postMessage({ ...event.data, configId } satisfies FromHost);
+      // A manifest-sandboxed frame has an opaque origin. Record the origin observed by its
+      // parent on failure; location.origin alone is not a reliable isolation test in all browsers.
+      const message =
+        event.data.kind === 'result' && !event.data.ok
+          ? { ...event.data, error: `${event.data.error}; sandboxMessageOrigin=${event.origin}` }
+          : event.data;
+      port?.postMessage({ ...message, configId } satisfies FromHost);
       return;
     }
   }
