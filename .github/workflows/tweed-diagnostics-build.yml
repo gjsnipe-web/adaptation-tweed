@@ -33,7 +33,7 @@ jobs:
       - name: Build installable packages
         run: pnpm ext:package
       - name: Record source revision
-        run: printf '%s\\n' "$(git rev-parse HEAD)" > apps/extension/release/source-commit.txt
+        run: printf '%s\n' "$(git rev-parse HEAD)" > apps/extension/release/source-commit.txt
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
