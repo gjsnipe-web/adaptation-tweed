@@ -60,7 +60,15 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
 if (PAPERBACK_SUPPORTED) {
   chrome.runtime.onConnect.addListener((p) => {
-    if (p.name !== HOST_PORT || p.sender?.url !== chrome.runtime.getURL(HOST_PAGE)) return;
+    if (p.name !== HOST_PORT) return;
+    const expectedUrl = chrome.runtime.getURL(HOST_PAGE);
+    if (p.sender?.url !== expectedUrl) {
+      console.warn('[Paperback] Rejected host connection: unexpected sender URL.', {
+        expectedUrl,
+        actualUrl: p.sender?.url,
+      });
+      return;
+    }
     port = p;
     loaded.clear();
     p.onMessage.addListener((message: FromHost) => onHostMessage(p, message));
