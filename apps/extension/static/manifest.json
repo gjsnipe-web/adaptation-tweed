@@ -49,5 +49,8 @@
     "pages": [
       "paperback-sandbox.html"
     ]
+  },
+  "content_security_policy": {
+    "sandbox": "sandbox allow-scripts; script-src 'self' 'unsafe-eval';"
   }
 }
