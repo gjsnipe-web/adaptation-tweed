@@ -51,6 +51,6 @@
     ]
   },
   "content_security_policy": {
-    "sandbox": "sandbox allow-scripts; script-src 'self' 'unsafe-eval'; default-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'"
+    "sandbox": "sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-eval'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'"
   }
 }
