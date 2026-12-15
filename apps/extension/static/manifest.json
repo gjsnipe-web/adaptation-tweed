@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "onidoku",
-  "short_name": "onidoku",
+  "name": "Adaptation Tweed",
+  "short_name": "Tweed",
   "version": "0.1.1",
-  "description": "reader mode, a library and new-chapter alerts for the comic and novel sites you already read.",
-  "homepage_url": "https://github.com/onidoku/app",
+  "description": "A reading library, chapter tracker and reader for manga, comics and novels.",
+  "homepage_url": "https://github.com/gjsnipe-web/adaptation-tweed",
   "minimum_chrome_version": "120",
   "icons": {
     "16": "icons/icon-16.png",
@@ -15,7 +15,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "onidoku",
+    "default_title": "Tweed",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
