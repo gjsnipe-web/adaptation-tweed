@@ -33,7 +33,7 @@ jobs:
       - name: Install Chromium for browser regression tests
         run: pnpm --filter @onidoku/extension exec playwright install --with-deps chromium
       - name: Run Chromium extension tests
-        run: pnpm --filter @onidoku/extension build:dev && pnpm --filter @onidoku/extension exec playwright test -g "diagnoses the Paperback sandbox"
+        run: pnpm --filter @onidoku/extension build:dev && pnpm --filter @onidoku/extension exec playwright test -g "runs the Paperback sandbox inside the real offscreen host"
       - name: Build installable packages
         run: pnpm ext:package
       - name: Record source revision
