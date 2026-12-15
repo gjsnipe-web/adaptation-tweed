@@ -32,10 +32,14 @@ jobs:
         run: pnpm test
       - name: Build installable packages
         run: pnpm ext:package
+      - name: Record source revision
+        run: printf '%s\\n' "$(git rev-parse HEAD)" > apps/extension/release/source-commit.txt
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: onidoku-tweed-diagnostics
-          path: apps/extension/release/*.zip
+          name: adaptation-tweed-verified-build
+          path: |
+            apps/extension/release/*.zip
+            apps/extension/release/source-commit.txt
           if-no-files-found: error
           retention-days: 14
