@@ -32,8 +32,16 @@ import { HOST_PORT, type FromHost, type SandboxCall, type ToHost, type WithoutId
 import { previewUrl, readerUrl, type SiteSource } from './messages';
 import { chromeStore, loadPaperbackInstalls, removePaperbackInstall, savePaperbackInstall } from './storage';
 
-/** Chrome and Edge only: Firefox has neither offscreen documents nor (on AMO) room for downloaded code. */
-export const PAPERBACK_SUPPORTED = __PAPERBACK__ && typeof chrome.offscreen !== 'undefined';
+/**
+ * Paperback requires an offscreen host and context inspection to recover it safely after a
+ * service-worker restart. Some MV3-compatible browsers expose only part of the Chromium API;
+ * don't advertise Paperback support unless the complete host lifecycle is available.
+ */
+const HAS_PAPERBACK_HOST_API =
+  typeof chrome.offscreen?.createDocument === 'function' &&
+  typeof chrome.offscreen?.closeDocument === 'function' &&
+  typeof chrome.runtime.getContexts === 'function';
+export const PAPERBACK_SUPPORTED = __PAPERBACK__ && HAS_PAPERBACK_HOST_API;
 
 const HOST_PAGE = 'paperback-host.html';
 const LOAD_TIMEOUT_MS = 30_000;
