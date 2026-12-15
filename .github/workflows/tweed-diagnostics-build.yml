@@ -30,6 +30,10 @@ jobs:
         run: pnpm typecheck
       - name: Run tests
         run: pnpm test
+      - name: Install Chromium for browser regression tests
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run Chromium extension tests
+        run: pnpm test:e2e
       - name: Build installable packages
         run: pnpm ext:package
       - name: Record source revision
