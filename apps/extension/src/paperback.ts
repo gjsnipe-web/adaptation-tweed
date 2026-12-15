@@ -77,23 +77,76 @@ if (PAPERBACK_SUPPORTED) {
 }
 
 /** The connection to the sandbox host page, opening a fresh page if there's none. */
+function errorDetails(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
+/** The connection to the sandbox host page, opening a fresh page if there's none. */
 function host(): Promise<chrome.runtime.Port> {
   if (port) return Promise.resolve(port);
   starting ??= (async () => {
+    if (typeof chrome.offscreen === 'undefined') {
+      throw new Error('Paperback cannot start: the chrome.offscreen API is unavailable in this browser.');
+    }
+    if (typeof chrome.runtime.getContexts !== 'function') {
+      throw new Error('Paperback cannot start: chrome.runtime.getContexts is unavailable; this browser does not support the required offscreen-document API.');
+    }
+
     try {
       // A page left over from before the service worker restarted can't reconnect: replace it.
-      const stale = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] });
-      if (stale.length) await chrome.offscreen.closeDocument();
+      let stale: chrome.runtime.ExtensionContext[];
+      try {
+        stale = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] });
+      } catch (error) {
+        throw new Error(`Paperback could not inspect existing offscreen documents: ${errorDetails(error)}`);
+      }
+      if (stale.length) {
+        try {
+          await chrome.offscreen.closeDocument();
+        } catch (error) {
+          throw new Error(`Paperback found an old offscreen document but could not close it: ${errorDetails(error)}`);
+        }
+      }
+
+      let resolveConnection!: (p: chrome.runtime.Port) => void;
+      let connectionTimer: ReturnType<typeof setTimeout> | undefined;
       const connected = new Promise<chrome.runtime.Port>((resolve, reject) => {
+        resolveConnection = resolve;
         connectWaiters.push(resolve);
-        setTimeout(() => reject(new Error('the Paperback sandbox didn’t start')), 10_000);
+        connectionTimer = setTimeout(() => {
+          connectWaiters = connectWaiters.filter((waiter) => waiter !== resolve);
+          reject(new Error('Timed out waiting for paperback-host.html to connect.'));
+        }, 10_000);
       });
-      await chrome.offscreen.createDocument({
-        url: HOST_PAGE,
-        reasons: [chrome.offscreen.Reason.IFRAME_SCRIPTING],
-        justification: 'Runs the Paperback sources the user installed, each in a sandboxed frame without extension access.',
-      });
-      return await connected;
+
+      try {
+        await chrome.offscreen.createDocument({
+          url: HOST_PAGE,
+          reasons: [chrome.offscreen.Reason.IFRAME_SCRIPTING],
+          justification: 'Runs the Paperback sources the user installed, each in a sandboxed frame without extension access.',
+        });
+      } catch (error) {
+        connectWaiters = connectWaiters.filter((waiter) => waiter !== resolveConnection);
+        if (connectionTimer) clearTimeout(connectionTimer);
+        throw new Error(`Paperback could not create its offscreen document (${HOST_PAGE}): ${errorDetails(error)}`);
+      }
+
+      try {
+        return await connected;
+      } catch (error) {
+        let contextDetails = 'The browser did not report whether the offscreen document remained open.';
+        try {
+          const contexts = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] });
+          contextDetails = contexts.length
+            ? `The offscreen document exists (${contexts.map((context) => context.documentUrl || 'URL unavailable').join(', ')}), but it did not establish the Paperback host connection. Check whether paperback-host.html or its script was blocked or failed during startup.`
+            : 'No offscreen document exists after createDocument() returned; the browser may have closed or rejected it.';
+        } catch (inspectError) {
+          contextDetails += ` Context inspection also failed: ${errorDetails(inspectError)}`;
+        }
+        throw new Error(`Paperback created the offscreen document but the host did not connect within 10 seconds. ${contextDetails} Original error: ${errorDetails(error)}`);
+      } finally {
+        if (connectionTimer) clearTimeout(connectionTimer);
+      }
     } finally {
       starting = undefined;
     }
