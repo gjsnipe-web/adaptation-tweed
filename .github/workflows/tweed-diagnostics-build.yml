@@ -2,6 +2,9 @@ name: tweed-diagnostics-build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - tweed-offscreen-diagnostics
 
 permissions:
   contents: read
