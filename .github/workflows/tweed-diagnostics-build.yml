@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - tweed-offscreen-diagnostics
+      - tweed-compatibility
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout diagnostic branch
         uses: actions/checkout@v4
         with:
-          ref: tweed-offscreen-diagnostics
+          ref: tweed-compatibility
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
       - name: Set up Node.js
@@ -32,8 +32,8 @@ jobs:
         run: pnpm test
       - name: Install Chromium for browser regression tests
         run: pnpm --filter @onidoku/extension exec playwright install --with-deps chromium
-      - name: Run Chromium extension tests
-        run: pnpm --filter @onidoku/extension build:dev && pnpm --filter @onidoku/extension exec playwright test -g "runs the Paperback sandbox inside the real offscreen host"
+      - name: Run full Chromium extension test suite
+        run: pnpm --filter @onidoku/extension build:dev && pnpm --filter @onidoku/extension exec playwright test
       - name: Build installable packages
         run: pnpm ext:package
       - name: Record source revision
