@@ -31,7 +31,7 @@ jobs:
       - name: Run tests
         run: pnpm test
       - name: Install Chromium for browser regression tests
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm --filter @onidoku/extension exec playwright install --with-deps chromium
       - name: Run Chromium extension tests
         run: pnpm test:e2e
       - name: Build installable packages
