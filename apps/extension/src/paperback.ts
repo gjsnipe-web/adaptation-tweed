@@ -52,6 +52,7 @@ const SECTIONS_TIMEOUT_MS = 20_000;
 let port: chrome.runtime.Port | undefined;
 let starting: Promise<chrome.runtime.Port> | undefined;
 let connectWaiters: ((port: chrome.runtime.Port) => void)[] = [];
+let hostConnectDiagnostic: string | undefined;
 let nextId = 1;
 const pending = new Map<number, { resolve: (value: unknown) => void; reject: (err: Error) => void }>();
 /** Sources loaded into the current host page. */
@@ -62,13 +63,25 @@ if (PAPERBACK_SUPPORTED) {
   chrome.runtime.onConnect.addListener((p) => {
     if (p.name !== HOST_PORT) return;
     const expectedUrl = chrome.runtime.getURL(HOST_PAGE);
-    if (p.sender?.url !== expectedUrl) {
-      console.warn('[Paperback] Rejected host connection: unexpected sender URL.', {
-        expectedUrl,
-        actualUrl: p.sender?.url,
-      });
+    const actualUrl = p.sender?.url;
+    // Some Chromium-based hosts decorate extension document URLs. Compare the actual
+    // extension origin and path, rather than requiring the serialized URL to be identical.
+    let matchesHostPage = false;
+    try {
+      const expected = new URL(expectedUrl);
+      const actual = new URL(actualUrl ?? '');
+      matchesHostPage =
+        actual.origin === expected.origin &&
+        actual.pathname.replace(/\\/+$/, '') === expected.pathname.replace(/\\/+$/, '');
+    } catch {
+      matchesHostPage = false;
+    }
+    if (!matchesHostPage) {
+      hostConnectDiagnostic = `Host connection rejected: expected ${expectedUrl}; received ${actualUrl ?? 'no sender URL'}.`;
+      console.warn('[Paperback]', hostConnectDiagnostic);
       return;
     }
+    hostConnectDiagnostic = undefined;
     port = p;
     loaded.clear();
     p.onMessage.addListener((message: FromHost) => onHostMessage(p, message));
@@ -152,7 +165,8 @@ function host(): Promise<chrome.runtime.Port> {
         } catch (inspectError) {
           contextDetails += ` Context inspection also failed: ${errorDetails(inspectError)}`;
         }
-        throw new Error(`Paperback created the offscreen document but the host did not connect within 10 seconds. ${contextDetails} Original error: ${errorDetails(error)}`);
+        const connectionDetails = hostConnectDiagnostic ? ` ${hostConnectDiagnostic}` : '';
+        throw new Error(`Paperback created the offscreen document but the host did not connect within 10 seconds. ${contextDetails}${connectionDetails} Original error: ${errorDetails(error)}`);
       } finally {
         if (connectionTimer) clearTimeout(connectionTimer);
       }
