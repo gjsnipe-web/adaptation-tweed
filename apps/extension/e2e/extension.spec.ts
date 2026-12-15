@@ -71,6 +71,27 @@ test.beforeEach(async ({ request }) => {
   await request.get(`${SITE}/__admin/reset`);
 });
 
+test('isolates the Paperback sandbox iframe and permits source evaluation', async ({ ext }) => {
+  await ext.evaluate(() => new Promise<void>((resolve) => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.src = chrome.runtime.getURL('paperback-sandbox.html');
+    frame.addEventListener('load', () => resolve(), { once: true });
+    document.body.append(frame);
+  }));
+
+  const frame = ext.frames().find((candidate) => candidate.url().endsWith('/paperback-sandbox.html'));
+  expect(frame, 'Paperback sandbox iframe should load').toBeDefined();
+  const result = await frame!.evaluate(() => ({
+    origin: location.origin,
+    extensionApiAvailable: typeof (globalThis as { chrome?: unknown }).chrome !== 'undefined',
+    canEvaluateSource: new Function('return true')() === true,
+  }));
+  expect(result.origin).toBe('null');
+  expect(result.extensionApiAvailable).toBe(false);
+  expect(result.canEvaluateSource).toBe(true);
+});
+
 test('adds a series, reads it in the reader, and tracks progress', async ({ context, worker, ext }) => {
   await call(ext, { type: 'addSeries', url: `${SITE}/series/moon-garden` });
   const unread = async () => (await call<LibraryItem[]>(ext, { type: 'library' }))[0]!.unread;
