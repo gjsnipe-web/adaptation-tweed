@@ -72,7 +72,7 @@ if (PAPERBACK_SUPPORTED) {
       const actual = new URL(actualUrl ?? '');
       matchesHostPage =
         actual.origin === expected.origin &&
-        actual.pathname.replace(/\\/+$/, '') === expected.pathname.replace(/\\/+$/, '');
+        actual.pathname.replace(/\/+$/, '') === expected.pathname.replace(/\/+$/, '');
     } catch {
       matchesHostPage = false;
     }
