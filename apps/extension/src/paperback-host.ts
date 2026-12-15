@@ -11,10 +11,6 @@ function frameFor(configId: string) {
   let entry = frames.get(configId);
   if (!entry) {
     const frame = document.createElement('iframe');
-    // Enforce the unique-origin sandbox at the embedding boundary as well as in the
-    // extension manifest. Do not grant allow-same-origin: source code must have no
-    // extension origin or extension APIs, while allow-scripts keeps the runtime usable.
-    frame.setAttribute('sandbox', 'allow-scripts');
     frame.src = 'paperback-sandbox.html';
     const ready = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }));
     document.body.append(frame);
