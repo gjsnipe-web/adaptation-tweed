@@ -11,10 +11,9 @@ function frameFor(configId: string) {
   let entry = frames.get(configId);
   if (!entry) {
     const frame = document.createElement('iframe');
-    // Enforce isolation at the embedding boundary as well as through manifest.sandbox.
-    // `allow-scripts` is required by Paperback; deliberately omit `allow-same-origin` so
-    // the frame gets an opaque origin and cannot access extension APIs.
-    frame.setAttribute('sandbox', 'allow-scripts');
+    // The manifest's sandbox declaration is the security boundary. Do not add a second
+    // iframe sandbox policy here: it is redundant and can alter the effective policy used
+    // by Chromium when evaluating Paperback's dynamic source bundle.
     frame.src = chrome.runtime.getURL('paperback-sandbox.html');
     const ready = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }));
     document.body.append(frame);
